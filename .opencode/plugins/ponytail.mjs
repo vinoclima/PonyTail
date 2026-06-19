@@ -15,6 +15,8 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 // The shared instruction builder is CommonJS; bridge to it from this ES module.
 const require = createRequire(import.meta.url);
 const { getPonytailInstructions } = require('../../hooks/ponytail-instructions');
@@ -59,7 +61,6 @@ export default async ({ client } = {}) => {
     // no-op if the directory is missing (bundled or stripped build).
     config: (cfg) => {
       if (!cfg.command) cfg.command = {};
-      const __dirname = path.dirname(fileURLToPath(import.meta.url));
       const commandDir = path.join(__dirname, '..', 'command');
       try {
         for (const file of fs.readdirSync(commandDir).filter((f) => f.endsWith('.md'))) {
@@ -69,8 +70,13 @@ export default async ({ client } = {}) => {
         }
       } catch (e) {
         // command dir missing — graceful no-op
-      }
-    },
+    // Register skills directory so opencode discovers ponytail skills.
+    const skillsDir = path.resolve(__dirname, '../../skills');
+    cfg.skills = cfg.skills || {};
+    cfg.skills.paths = cfg.skills.paths || [];
+    if (!cfg.skills.paths.includes(skillsDir)) {
+       cfg.skills.paths.push(skillsDir);
+    }
 
     // Append the ruleset to the system prompt every turn.
     'experimental.chat.system.transform': async (_input, output) => {
